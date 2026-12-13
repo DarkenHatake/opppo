@@ -6,11 +6,12 @@ import re
 import shlex
 import sys
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from dataclasses import dataclass, fields
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import Callable, ClassVar, TextIO
+from typing import ClassVar, TextIO
 
 
 @dataclass(frozen=True)
