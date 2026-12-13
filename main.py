@@ -180,8 +180,26 @@ def parse_condition(arguments: str) -> Callable[[Pet], bool]:
     return matches
 
 
+class CommandProcessor:
+    def __init__(self) -> None:
+        self._container = PetContainer()
+
+    def execute(self, command: str, arguments: str) -> None:
+        match command.upper():
+            case "ADD":
+                self._container.add(parse_pet(arguments))
+            case "REM":
+                self._container.remove(parse_condition(arguments))
+            case "PRINT":
+                if arguments:
+                    raise ValueError("PRINT выполняется без аргументов")
+                self._container.print_contents()
+            case _:
+                raise ValueError(f"неизвестная команда «{command}»")
+
+
 def process_commands(lines: TextIO) -> bool:
-    container = PetContainer()
+    processor = CommandProcessor()
     success = True
     for line_number, line in enumerate(lines, start=1):
         line = line.strip()
@@ -190,17 +208,7 @@ def process_commands(lines: TextIO) -> bool:
         command, *parts = line.split(maxsplit=1)
         arguments = parts[0] if parts else ""
         try:
-            match command.upper():
-                case "ADD":
-                    container.add(parse_pet(arguments))
-                case "REM":
-                    container.remove(parse_condition(arguments))
-                case "PRINT":
-                    if arguments:
-                        raise ValueError("PRINT выполняется без аргументов")
-                    container.print_contents()
-                case _:
-                    raise ValueError(f"неизвестная команда «{command}»")
+            processor.execute(command, arguments)
         except ValueError as error:
             print(f"Строка {line_number}: {error}.", file=sys.stderr)
             success = False
