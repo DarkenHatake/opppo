@@ -11,7 +11,7 @@ from dataclasses import dataclass, fields
 from datetime import date
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
-from typing import ClassVar, TextIO
+from typing import Any, ClassVar, TextIO, cast
 
 
 @dataclass(frozen=True)
@@ -86,7 +86,7 @@ class PetContainer:
 
 PET_TYPES = {pet_type.kind: pet_type for pet_type in (Dog, Cat, Parrot)}
 FIELD_TYPES = {
-    field.name: field.type
+    field.name: cast(type, field.type)
     for pet_type in PET_TYPES.values()
     for field in fields(pet_type)
 }
@@ -103,7 +103,7 @@ COMPARISONS = {
 CONDITION = re.compile(r"([a-z_]+)\s*(==|!=|>=|<=|>|<)\s*(.+)")
 
 
-def parse_value(text: str, value_type: type):
+def parse_value(text: str, value_type: type) -> str | date | int | Decimal:
     text = text.strip()
     if not text:
         raise ValueError("пустое значение")
@@ -111,12 +111,12 @@ def parse_value(text: str, value_type: type):
         return text
     if value_type is date:
         try:
-            value = date.fromisoformat(text)
+            parsed_date = date.fromisoformat(text)
         except ValueError:
             raise ValueError("укажите действительную дату в формате ГГГГ-ММ-ДД") from None
-        if value.isoformat() != text:
+        if parsed_date.isoformat() != text:
             raise ValueError("укажите дату в формате ГГГГ-ММ-ДД")
-        return value
+        return parsed_date
     if value_type is int:
         try:
             return int(text)
@@ -143,12 +143,13 @@ def parse_pet(arguments: str) -> Pet:
         field_order = " ".join(field.name for field in pet_fields)
         raise ValueError(f"формат: ADD {tokens[0]} {field_order}")
 
-    values = {}
+    # Имена аргументов заранее известны только выбранному классу dataclass.
+    values: dict[str, Any] = {}
     for field, text in zip(pet_fields, tokens[1:]):
-        value = parse_value(text, field.type)
-        if field.name == "age" and value < 0:
+        value = parse_value(text, FIELD_TYPES[field.name])
+        if field.name == "age" and isinstance(value, int) and value < 0:
             raise ValueError("возраст не может быть отрицательным")
-        if field.name in ("weight", "wingspan") and value <= 0:
+        if field.name in ("weight", "wingspan") and isinstance(value, Decimal) and value <= 0:
             raise ValueError("вес и размах крыльев должны быть положительными")
         values[field.name] = value
     return pet_type(**values)
